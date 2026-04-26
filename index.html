@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AI Smart Agriculture Advisor</title>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Segoe UI',Arial,sans-serif;
+}
+
+body{
+min-height:100vh;
+padding:20px;
+background:
+linear-gradient(rgba(0,0,0,.20),rgba(0,0,0,.20)),
+linear-gradient(135deg,#0b3d0b,#1b5e20,#2e7d32,#66bb6a,#a5d6a7);
+background-size:cover;
+background-attachment:fixed;
+}
+
+.container{
+max-width:1100px;
+margin:auto;
+}
+
+h1{
+text-align:center;
+color:#fff;
+font-size:34px;
+font-weight:800;
+margin-bottom:22px;
+text-shadow:0 4px 10px rgba(0,0,0,.35);
+}
+
+.box,.card{
+background:rgba(255,255,255,.92);
+backdrop-filter:blur(10px);
+padding:18px;
+border-radius:18px;
+box-shadow:0 10px 25px rgba(0,0,0,.18);
+margin-bottom:16px;
+border:1px solid rgba(255,255,255,.35);
+transition:.3s;
+}
+
+.box:hover,.card:hover{
+transform:translateY(-2px);
+box-shadow:0 16px 30px rgba(0,0,0,.22);
+}
+
+.field{
+position:relative;
+margin-bottom:15px;
+}
+
+input,select,button{
+width:100%;
+padding:13px;
+border:none;
+border-radius:12px;
+font-size:16px;
+outline:none;
+}
+
+input,select{
+background:#f4fff4;
+border:1px solid #c8e6c9;
+color:#1b5e20;
+font-weight:600;
+}
+
+input:focus,select:focus{
+border:1px solid #43a047;
+box-shadow:0 0 0 4px rgba(76,175,80,.15);
+}
+
+button{
+background:linear-gradient(135deg,#1b5e20,#43a047);
+color:#fff;
+font-weight:800;
+cursor:pointer;
+box-shadow:0 8px 18px rgba(27,94,32,.35);
+transition:.3s;
+}
+
+button:hover{
+transform:translateY(-2px);
+background:linear-gradient(135deg,#124217,#2e7d32);
+}
+
+.suggestions{
+position:absolute;
+top:52px;
+left:0;
+right:0;
+background:#fff;
+border-radius:14px;
+box-shadow:0 8px 22px rgba(0,0,0,.18);
+max-height:260px;
+overflow-y:auto;
+z-index:999;
+}
+
+.suggestions div{
+padding:12px;
+cursor:pointer;
+border-bottom:1px solid #edf7ed;
+}
+
+.suggestions div:hover{
+background:#e8f5e9;
+padding-left:18px;
+transition:.2s;
+}
+
+.tip{
+background:linear-gradient(90deg,#f1fff1,#ffffff);
+padding:12px;
+margin:8px 0;
+border-left:5px solid #2e7d32;
+border-radius:10px;
+font-weight:600;
+color:#1b5e20;
+}
+
+.card b{
+font-size:17px;
+color:#1b5e20;
+display:block;
+margin-bottom:6px;
+}
+
+@media(max-width:768px){
+h1{font-size:26px;}
+.box,.card{padding:15px;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🌾 AI Smart Agriculture Advisor</h1>
+
+<div class="box">
+
+<div class="field">
+<input id="state" placeholder="Search State">
+<div id="stateList" class="suggestions"></div>
+</div>
+
+<div class="field">
+<input id="place" placeholder="Search Village / City / Area">
+<div id="placeList" class="suggestions"></div>
+</div>
+
+<div class="field">
+<input id="area" type="number" placeholder="Enter Land Area">
+</div>
+
+<div class="field">
+<select id="unit">
+<option value="acre">Acre</option>
+<option value="hectare">Hectare</option>
+<option value="sqft">Square Feet</option>
+</select>
+</div>
+
+<button onclick="getData()">🌱 Analyze Farm</button>
+
+</div>
+
+<div id="result"></div>
+
+</div>
+
+<script>
+
+const stateInput=document.getElementById("state");
+const placeInput=document.getElementById("place");
+const stateList=document.getElementById("stateList");
+const placeList=document.getElementById("placeList");
+const result=document.getElementById("result");
+
+function card(t,v){
+return `<div class="card"><b>${t}</b>${v}</div>`;
+}
+
+function debounce(func,delay=500){
+let timer;
+return (...args)=>{
+clearTimeout(timer);
+timer=setTimeout(()=>func(...args),delay);
+}
+}
+
+/* STATE SEARCH */
+stateInput.addEventListener("keyup",debounce(async()=>{
+
+let q=stateInput.value.trim();
+if(q.length<2){stateList.innerHTML="";return;}
+
+let url=`https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=8&q=${encodeURIComponent(q+", India")}`;
+let data=await fetch(url).then(r=>r.json());
+
+stateList.innerHTML=data.map(x=>`
+<div onclick="
+document.getElementById('state').value='${x.display_name.split(',')[0]}';
+document.getElementById('stateList').innerHTML='';
+">
+${x.display_name}
+</div>
+`).join("");
+
+}));
+
+/* PLACE SEARCH */
+placeInput.addEventListener("keyup",debounce(async()=>{
+
+let q=placeInput.value.trim();
+let s=stateInput.value.trim();
+
+if(q.length<2){placeList.innerHTML="";return;}
+
+let txt=s?q+","+s+",India":q+",India";
+
+let url=`https://nominatim.openstreetmap.org/search?format=json&limit=8&q=${encodeURIComponent(txt)}`;
+let data=await fetch(url).then(r=>r.json());
+
+placeList.innerHTML=data.map(x=>`
+<div onclick="
+document.getElementById('place').value='${x.display_name.replace(/'/g,'')}';
+document.getElementById('place').dataset.lat='${x.lat}';
+document.getElementById('place').dataset.lon='${x.lon}';
+document.getElementById('placeList').innerHTML='';
+">
+${x.display_name}
+</div>
+`).join("");
+
+}));
+
+/* ✅ IMPROVED CROP LOGIC */
+function cropPick(temp, hum, rain){
+
+let crops=[];
+
+if(rain > 12 && hum > 75){
+crops.push("Rice","Sugarcane","Banana");
+}
+
+if(temp > 30 && hum >= 50 && hum <= 75){
+crops.push("Cotton","Maize","Groundnut");
+}
+
+if(temp < 25){
+crops.push("Wheat","Barley","Mustard");
+}
+
+if(rain < 5){
+crops.push("Millets","Sorghum","Pulses");
+}
+
+if(temp >= 25 && temp <= 30 && rain >= 5 && rain <= 12){
+crops.push("Maize","Sunflower","Soybean","Vegetables");
+}
+
+if(crops.length === 0){
+crops.push("Maize","Vegetables");
+}
+
+crops=[...new Set(crops)];
+
+return crops.slice(0,3).join(", ");
+}
+
+/* CROP DATA */
+function cropData(crop){
+const db={
+Rice:{soil:"Clay Soil",yield:22,price:2200},
+Cotton:{soil:"Black Soil",yield:10,price:7200},
+Wheat:{soil:"Loamy Soil",yield:18,price:2400},
+Millets:{soil:"Dry Soil",yield:14,price:2800},
+Maize:{soil:"Loamy Soil",yield:22,price:2100}
+};
+return db[crop] || db["Maize"];
+}
+
+function acre(v,u){
+if(u=="acre") return v;
+if(u=="hectare") return v*2.471;
+if(u=="sqft") return v/43560;
+}
+
+/* MAIN */
+async function getData(){
+
+let state=stateInput.value.trim();
+let place=placeInput.value.trim();
+let area=parseFloat(document.getElementById("area").value);
+let unit=document.getElementById("unit").value;
+
+if(!place || !area){
+alert("Enter all details");
+return;
+}
+
+result.innerHTML=card("⏳ Loading","Fetching real farm data...");
+
+try{
+
+let lat=placeInput.dataset.lat;
+let lon=placeInput.dataset.lon;
+
+if(!lat || !lon){
+let geo=await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(place+","+state+",India")}`).then(r=>r.json());
+lat=geo[0].lat;
+lon=geo[0].lon;
+}
+
+let weather=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`).then(r=>r.json());
+
+let cur=weather.current;
+
+let temp=cur.temperature_2m;
+let hum=cur.relative_humidity_2m;
+let rain=cur.precipitation;
+let wind=cur.wind_speed_10m;
+
+let crop=cropPick(temp,hum,rain);
+
+/* ✅ FIX FOR MULTIPLE CROPS */
+let mainCrop=crop.split(",")[0];
+let c=cropData(mainCrop);
+
+let acres=acre(area,unit);
+
+let totalYield=(c.yield*acres).toFixed(2);
+let income=(totalYield*c.price).toFixed(0);
+
+let risk="Low";
+if(temp>38 || wind>28) risk="High";
+else if(rain>12) risk="Medium";
+
+let tips=`
+<div class="tip">🌱 Best crops: ${crop}</div>
+<div class="tip">💧 Use drip irrigation</div>
+<div class="tip">🧪 Test soil before fertilizer</div>
+<div class="tip">🐛 Monitor pests weekly</div>
+`;
+
+result.innerHTML=
+card("📍 Location",place+", "+state)+
+card("🌡 Temperature",temp+" °C")+
+card("💧 Humidity",hum+" %")+
+card("🌧 Rainfall",rain+" mm")+
+card("🌬 Wind Speed",wind+" km/h")+
+card("⚠ Risk Level",risk)+
+card("🌾 Best Crops",crop)+
+card("🌍 Soil Type",c.soil)+
+card("📐 Land Area",area+" "+unit)+
+card("📈 Estimated Yield",totalYield+" Quintals")+
+card("💰 Estimated Income","₹"+income)+
+card("📘 Farming Tips",tips);
+
+}catch(e){
+result.innerHTML=card("❌ Error","API failed or place not found");
+}
+
+}
+
+</script>
+
+</body>
+</html>
